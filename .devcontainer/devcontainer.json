@@ -1,0 +1,14 @@
+{
+  "name": "StudyVault Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [3000, 5173],
+  "portsAttributes": {
+    "3000": {
+      "label": "StudyVault Backend"
+    },
+    "5173": {
+      "label": "StudyVault Frontend"
+    }
+  },
+  "postCreateCommand": "npm install --prefix backend && npm install --prefix frontend"
+}
