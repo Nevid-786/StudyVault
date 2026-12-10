@@ -1,7 +1,50 @@
 const DATABASE_NAME = 'studyVault'
+export const DATABASE_VERSION = 2
 const BACKUP_FORMAT = 'study-vault-backup'
 const BACKUP_VERSION = 1
 const APP_SETTINGS = ['destination', 'studyVault.dashboardPreferences']
+
+export const initializeVault = () => new Promise((resolve, reject) => {
+  const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
+
+  request.onupgradeneeded = () => {
+    const db = request.result
+    const transaction = request.transaction
+    if (!transaction) {
+      reject(new Error('Unable to initialize the study vault'))
+      return
+    }
+
+    const ensureStore = (name, options) => (
+      db.objectStoreNames.contains(name)
+        ? transaction.objectStore(name)
+        : db.createObjectStore(name, options)
+    )
+    const ensureIndex = (store, name, keyPath, options) => {
+      if (!store.indexNames.contains(name)) store.createIndex(name, keyPath, options)
+    }
+
+    const subjects = ensureStore('subject', { keyPath: 'id', autoIncrement: true })
+    ensureIndex(subjects, 'by_name', 'name', { unique: false })
+
+    const progress = ensureStore('pdfProgress', { keyPath: 'id', autoIncrement: true })
+    ensureIndex(progress, 'by_lid', 'lid', { unique: true })
+
+    const files = ensureStore('files', { keyPath: 'id', autoIncrement: true })
+    ensureIndex(files, 'by_location', ['semester', 'subject', 'unit'], { unique: false })
+    ensureIndex(files, 'by_lid', 'lid', { unique: true })
+
+    const units = ensureStore('units', { keyPath: 'id', autoIncrement: true })
+    ensureIndex(units, 'by_subject', 'name', { unique: false })
+  }
+
+  request.onsuccess = () => {
+    request.result.close()
+    resolve()
+  }
+  request.onerror = () => reject(request.error || new Error('Unable to initialize the study vault'))
+  request.onblocked = () => reject(new Error('Close other StudyVault tabs to finish initializing the study vault'))
+})
 
 const toBase64 = (buffer) => {
   const bytes = new Uint8Array(buffer)
@@ -290,7 +333,7 @@ export default class localDB {
 
   static async getallfile() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open('studyVault', 1)
+      const req = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
        req.onsuccess = () => {
         const db = req.result
         try {
@@ -314,7 +357,7 @@ export default class localDB {
 
   static async clearAllFiles() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DATABASE_NAME, 1)
+      const req = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
 
       req.onerror = () => reject(req.error || new Error('Unable to open the study vault'))
       req.onsuccess = () => {
@@ -349,7 +392,7 @@ export default class localDB {
     }
 
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open('studyVault', 1)
+      const req = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
 
       req.onsuccess = () => {
         const db = req.result
@@ -391,7 +434,7 @@ export default class localDB {
     }
 
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DATABASE_NAME, 1)
+      const req = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
 
       req.onsuccess = () => {
         const db = req.result
@@ -450,7 +493,7 @@ export default class localDB {
     }
 
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DATABASE_NAME, 1)
+      const req = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
 
       req.onsuccess = () => {
         const db = req.result
@@ -477,7 +520,7 @@ export default class localDB {
     if (!lid) throw new TypeError('File ID is required to retrieve reading progress')
 
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DATABASE_NAME, 1)
+      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
       request.onerror = () => reject(request.error || new Error('Unable to open the study vault'))
       request.onsuccess = () => {
         const db = request.result
@@ -505,7 +548,7 @@ export default class localDB {
     if (!lid) throw new TypeError('File ID is required to save reading progress')
 
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DATABASE_NAME, 1)
+      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
       request.onerror = () => reject(request.error || new Error('Unable to open the study vault'))
       request.onsuccess = () => {
         const db = request.result
@@ -543,7 +586,7 @@ export default class localDB {
 
   static async getLastOpenedFile() {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DATABASE_NAME, 1)
+      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
       request.onerror = () => reject(request.error || new Error('Unable to open the study vault'))
       request.onsuccess = () => {
         const db = request.result
@@ -579,7 +622,7 @@ export default class localDB {
     if (!lid || !driveFileId) throw new TypeError('Local and Drive file IDs are required')
 
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DATABASE_NAME, 1)
+      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
       request.onerror = () => reject(request.error || new Error('Unable to open the study vault'))
       request.onsuccess = () => {
         const db = request.result
@@ -619,7 +662,7 @@ export default class localDB {
     }
 
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DATABASE_NAME, 1)
+      const req = indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
 
       req.onsuccess = () => {
         const db = req.result

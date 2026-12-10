@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import SideBar from '../components/SideBar'
 import TopBar from '../components/TopBar'
 import localDB from '../config/indexdb'
-import { loadmanifest } from '../stores/fileSlice'
 import { getViewerPath } from '../utils/fileViewer'
 
 const FILE_FILTERS = [
@@ -69,7 +68,6 @@ const formatBytes = (value) => {
 }
 
 const Library = () => {
-  const dispatch = useDispatch()
   const navigate = useNavigate()
   const user = useSelector((state) => state.auth.user)
   const [files, setFiles] = useState([])
@@ -94,7 +92,6 @@ const Library = () => {
       setHistoryError('')
 
       try {
-        dispatch(loadmanifest())
         const rows = await localDB.getallfile()
         if (!Array.isArray(rows)) throw new TypeError('The local vault returned invalid library data.')
         if (active) setFiles(rows)
@@ -116,7 +113,7 @@ const Library = () => {
 
     loadLibrary()
     return () => { active = false }
-  }, [dispatch, reloadKey])
+  }, [reloadKey])
 
   useEffect(() => {
     const refreshOnFocus = () => setReloadKey((current) => current + 1)

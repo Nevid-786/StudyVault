@@ -1,13 +1,30 @@
-import Login from "../pages/Login"
-import { useSelector } from "react-redux";
-import { useEffect, useState } from "react";
-import GoogleDriveService from "../services/googleDrive";
+import { useDispatch, useSelector } from "react-redux";
+import { useState } from "react";
 import {syncFilesWithGoogleDrive} from "../config/sync"
+import { GoogleLoginButton } from "./GoogleLogin";
+import { signedOut } from "../stores/authSlice";
+import AuthService from "../services/authService";
 const TopBar = ({ islogged, user }) => {
   const [syncStatus, setSyncStatus] = useState(false);
+  const [signOutStatus, setSignOutStatus] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
 
+  const dispatch = useDispatch();
   const googleAccessToken = useSelector((state) => state.auth.googleAccessToken);
 
+  const handleSignOut = async () => {
+    setSignOutStatus(true);
+    setSignOutError("");
+
+    try {
+      await AuthService.logout();
+      dispatch(signedOut());
+    } catch (error) {
+      setSignOutError(error.response?.data?.message || error.message || "Unable to sign out.");
+    } finally {
+      setSignOutStatus(false);
+    }
+  };
 
   const handleSyncClick = async () => {
     setSyncStatus(true);
@@ -62,10 +79,19 @@ const TopBar = ({ islogged, user }) => {
           <div>
             <div className="avatar-name">{user.name}</div>
             {/* <div className="avatar-role">{user.role}</div> */}
-          </div>  </div>
-        ) : (<Login />)
+          </div>
+          <button
+            className="topbar-signout"
+            type="button"
+            disabled={signOutStatus}
+            onClick={handleSignOut}
+          >
+            {signOutStatus ? "Signing out..." : "Sign out"}
+          </button>
+        </div>
+        ) : (<GoogleLoginButton />)
       }
-
+      {signOutError && <p className="topbar-signout-error" role="alert">{signOutError}</p>}
     </div>
     </header >
   )

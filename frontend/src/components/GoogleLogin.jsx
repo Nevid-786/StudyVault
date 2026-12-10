@@ -1,26 +1,48 @@
-import { useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useGoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
+import { GoogleOAuthProvider, useGoogleLogin, useGoogleOAuth } from '@react-oauth/google'
 import { signInSucceeded } from '../stores/authSlice.js'
-import { useEffect } from 'react'
 import AuthService from '../services/authService.js'
 
-const GoogleLogin = () => {
+const GoogleAuthConfigContext = createContext({ clientId: '', configError: '' })
+
+export const GoogleOAuthAppProvider = ({ children }) => {
+  const [clientId, setClientId] = useState('')
+  const [configError, setConfigError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    AuthService.getGoogleClientId()
+      .then((configuredClientId) => {
+        if (typeof configuredClientId !== 'string' || !configuredClientId.trim()) {
+          throw new Error('The backend did not return a Google OAuth client ID.')
+        }
+        if (active) setClientId(configuredClientId)
+      })
+      .catch((error) => {
+        if (active) {
+          setConfigError(error.response?.data?.message || error.message || 'Unable to load Google sign-in configuration.')
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  return (
+    <GoogleAuthConfigContext.Provider value={{ clientId, configError }}>
+      <GoogleOAuthProvider clientId={clientId}>{children}</GoogleOAuthProvider>
+    </GoogleAuthConfigContext.Provider>
+  )
+}
+
+const GoogleLoginReady = () => {
   const dispatch = useDispatch()
   const user = useSelector((state) => state.auth.user)
-  const [loggedIn, setLoggedIn] = useState(false);
-
+  const { scriptLoadedSuccessfully } = useGoogleOAuth()
   const [error, setError] = useState('')
-  useEffect(() => {
-    if(user){
-      setLoggedIn(true)
-    }
-  
-    return () => {
-      
-    }
-  }, [user])
-  
 
   const login = useGoogleLogin({
     flow: 'auth-code',
@@ -40,26 +62,39 @@ const GoogleLogin = () => {
 
   return (
     <>
-      <button className='border-black-2' onClick={() => login()}>{
-        loggedIn?"logged":"signIn"}</button>
+      <button
+        className='border-black-2'
+        type="button"
+        disabled={!scriptLoadedSuccessfully}
+        onClick={() => login()}
+      >
+        Sign in
+      </button>
       {user && <p>Signed in as {user.email}</p>}
       {error && <p role="alert">{error}</p>}
     </>
   )
 }
 
-const GoogleLoginPage = () => {
-  const clientId = import.meta.env.VITE_CLIENT_ID
+export const GoogleLoginButton = () => {
+  const { clientId, configError } = useContext(GoogleAuthConfigContext)
 
   if (!clientId) {
-    return <p role="alert">Google sign-in is not configured. Set VITE_CLIENT_ID in the frontend deployment environment and redeploy.</p>
+    return (
+      <>
+        <button className='border-black-2' type="button" disabled>
+          {configError ? 'Sign-in unavailable' : 'Loading Google sign-in...'}
+        </button>
+        {configError && <p role="alert">{configError}</p>}
+      </>
+    )
   }
 
-  return (
-    <GoogleOAuthProvider clientId={clientId}>
-      <GoogleLogin />
-    </GoogleOAuthProvider>
-  )
+  return <GoogleLoginReady />
+}
+
+const GoogleLoginPage = () => {
+  return <GoogleLoginButton />
 }
 
 export default GoogleLoginPage

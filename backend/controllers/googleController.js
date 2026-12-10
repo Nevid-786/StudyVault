@@ -7,12 +7,25 @@ const AUTH_COOKIE_NAME = "authToken";
 const JWT_MAX_AGE_SECONDS = 60 * 60;
 const JWT_MAX_AGE_MS = JWT_MAX_AGE_SECONDS * 1000;
 const isProduction = process.env.NODE_ENV === "production";
-const authCookieOptions = {
+const cookieScopeOptions = {
 	httpOnly: true,
 	secure: isProduction,
 	sameSite: "lax",
-	maxAge: JWT_MAX_AGE_MS,
 	path: "/",
+};
+const authCookieOptions = {
+	...cookieScopeOptions,
+	maxAge: JWT_MAX_AGE_MS,
+};
+
+export const getGoogleClientConfig = (_req, res) => {
+	const clientId = process.env.GOOGLE_CLIENT_ID;
+	if (!clientId) {
+		console.error("GOOGLE_CLIENT_ID is not configured");
+		return res.status(500).json({ message: "Google sign-in is not configured on the server" });
+	}
+
+	return res.json({ clientId });
 };
 
 export const getGoogleAccessToken = async (req, res) => {
@@ -101,4 +114,12 @@ export const getGoogleAccessToken = async (req, res) => {
 export const getCurrentUser = (req, res) => {
 	
 	return res.json(req.payload);
+};
+
+export const logout = (_req, res) => {
+	return res
+		.clearCookie(AUTH_COOKIE_NAME, cookieScopeOptions)
+		.clearCookie("google_access_token", cookieScopeOptions)
+		.status(204)
+		.end();
 };

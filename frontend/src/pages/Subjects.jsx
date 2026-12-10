@@ -1,4 +1,4 @@
-import { useState,useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import SideBar from '../components/SideBar'
 import TopBar from '../components/TopBar'
 import { useSelector } from 'react-redux'
@@ -16,7 +16,7 @@ const fileTypeMeta = {
 }
 
 /* ── Sub-components ─────────────────────────────────────── */
-function SubjectCard({ subject }) {
+function SubjectCard({ subject, onDelete, deleting }) {
   const navigate = useNavigate()
   const unitCount = Array.isArray(subject.units) ? subject.units.length : 0
 
@@ -44,16 +44,26 @@ function SubjectCard({ subject }) {
           <strong>{unitCount}</strong>
           {unitCount === 1 ? ' unit' : ' units'}
         </span>
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          className="populated-subject-open"
-          onClick={() => navigate(`/subjects/${subject.name}`)}
-        >
-          Open subject
-          <span aria-hidden="true">→</span>
-        </motion.button>
+        <div className="subject-card-actions">
+          <button
+            type="button"
+            className="subject-delete-button"
+            disabled={deleting}
+            onClick={() => onDelete(subject)}
+          >
+            {deleting ? 'Deleting…' : 'Delete'}
+          </button>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="populated-subject-open"
+            onClick={() => navigate(`/subjects/${encodeURIComponent(subject.name)}`)}
+          >
+            Open subject
+            <span aria-hidden="true">→</span>
+          </motion.button>
+        </div>
       </div>
     </div>
   )
@@ -69,21 +79,24 @@ function AddSubjectCard({ onAdd }) {
   )
 }
 
-function AddSubjectModal({ onClose }) {
+function AddSubjectModal({ onClose, onCreated }) {
   const [name, setName] = useState('')
-  const [code, setCode] = useState('')
   const [semester, setSemester] = useState('Semester 5')
-  const handleCreate= async ()=>{
-    console.log("create subject clicked",name,code,semester)
-    try{
-      // Call the service to add the subject
-      await SubjectService.addSubject(semester,name);
-      onClose(); // Close the modal after adding
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const handleCreate = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      await SubjectService.addSubject(semester, name)
+      await onCreated()
+      onClose()
+    } catch (createError) {
+      console.error('Error adding subject:', createError)
+      setError(createError instanceof Error ? createError.message : 'Unable to add subject.')
+    } finally {
+      setSaving(false)
     }
-    catch(err){
-      console.error("Error adding subject:", err);
-    }
-
   }
 
   return (
@@ -97,7 +110,7 @@ function AddSubjectModal({ onClose }) {
         <div className="modal-body">
           <div className="form-group">
             <label className="form-label">Subject Name</label>
-            <input className="form-input" placeholder="e.g. Applied Thermodynamics" value={name} onChange={e => setName(e.target.value)} />
+            <input className="form-input" placeholder="e.g. Applied Thermodynamics" value={name} onChange={e => setName(e.target.value)} required />
           </div>
           <div className="form-row">
            
@@ -105,7 +118,7 @@ function AddSubjectModal({ onClose }) {
               <label className="form-label">Semester</label>
               <select className="form-input" value={semester} onChange={e => setSemester(e.target.value)}>
                 {[1,2,3,4,5,6,7].map(s => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={`Semester ${s}`}>Semester {s}</option>
                 ))}
               </select>
             </div>
@@ -123,7 +136,10 @@ function AddSubjectModal({ onClose }) {
 
         <div className="modal-footer">
           <button className="btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn-primary" onClick={handleCreate}>Create Subject</button>
+          <button className="btn-primary" onClick={handleCreate} disabled={!name.trim() || saving}>
+            {saving ? 'Creating...' : 'Create Subject'}
+          </button>
+          {error && <p role="alert">{error}</p>}
         </div>
       </div>
     </div>
@@ -138,26 +154,49 @@ const Subjects = () => {
   const user= useSelector((state)=> state.auth.user);
   const [allSubjects, setAllSubjects] = useState([]);
   const [subjectsError, setSubjectsError] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [deletingSubjectId, setDeletingSubjectId] = useState(null)
   const [islogged,setIslogged]=useState(false);
 
-  const getSubjects=async()=>{
-    try{
-      const subjects= await SubjectService.getAllSubjects();
+  const getSubjects = useCallback(async () => {
+    try {
+      const subjects = await SubjectService.getAllSubjects()
       if (!Array.isArray(subjects)) {
         throw new TypeError('Subject storage returned an invalid result')
       }
-      console.log("Subjects fetched:", subjects);
-      setAllSubjects(subjects);
+      setAllSubjects(subjects)
       setSubjectsError(null)
-    }
-    catch(err){
-      console.error("Error fetching subjects:", err);
+    } catch (err) {
+      console.error("Error fetching subjects:", err)
       setSubjectsError(err instanceof Error ? err.message : 'Unable to load subjects')
     }
-  }
-  useEffect(()=>{
-    getSubjects();
-  },[])
+  }, [])
+  const handleDeleteSubject = useCallback(async (subject) => {
+    const unitCount = Array.isArray(subject.units) ? subject.units.length : 0
+    const confirmation = window.confirm(
+      `Delete "${subject.name}" and its ${unitCount} ${unitCount === 1 ? 'unit' : 'units'}? `
+      + 'Local files attached to this subject will also be deleted. Google Drive copies will remain.',
+    )
+    if (!confirmation) return
+
+    setDeleteError('')
+    setDeletingSubjectId(subject.id)
+    try {
+      await SubjectService.deleteSubject(subject)
+      await getSubjects()
+    } catch (error) {
+      console.error('Unable to delete subject:', error)
+      setDeleteError(error instanceof Error ? error.message : 'Unable to delete subject.')
+    } finally {
+      setDeletingSubjectId(null)
+    }
+  }, [getSubjects])
+
+  useEffect(() => {
+    getSubjects()
+    window.addEventListener('focus', getSubjects)
+    return () => window.removeEventListener('focus', getSubjects)
+  }, [getSubjects])
   useEffect(()=>{
   
     if(user){
@@ -198,6 +237,11 @@ const Subjects = () => {
               + Add Subject
             </button>
           </div>
+          {deleteError && (
+            <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              {deleteError}
+            </p>
+          )}
 
           {/* Search + Filter bar */}
           <div className="subj-toolbar">
@@ -244,7 +288,12 @@ const Subjects = () => {
           {/* Subject grid */}
           <div className={`subjects-grid-full ${filtered.length ? 'populated-card-grid' : ''}`}>
             {filtered.map(s => (
-              <SubjectCard key={s.id} subject={s} />
+              <SubjectCard
+                key={s.id}
+                subject={s}
+                onDelete={handleDeleteSubject}
+                deleting={deletingSubjectId === s.id}
+              />
             ))}
             <AddSubjectCard onAdd={() => setShowAddModal(true)} />
           </div>
@@ -260,7 +309,12 @@ const Subjects = () => {
       </div>
 
       {/* Modals */}
-      {showAddModal && <AddSubjectModal onClose={() => setShowAddModal(false)} />}
+      {showAddModal && (
+        <AddSubjectModal
+          onClose={() => setShowAddModal(false)}
+          onCreated={getSubjects}
+        />
+      )}
 
       <button className="fab" onClick={() => setShowAddModal(true)}>+</button>
 

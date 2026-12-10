@@ -1,6 +1,6 @@
-import React from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { useSelector } from 'react-redux'
+import { formatStorageBytes, getBrowserStorageEstimate } from '../utils/browserStorage'
 
 const navItems = [
   {
@@ -63,11 +63,55 @@ const navItems = [
 const SideBar = () => {
   const navigate = useNavigate()
   const location = useLocation()
+  const [storageEstimate, setStorageEstimate] = useState(null)
+  const [storageChecked, setStorageChecked] = useState(false)
+  const [storageError, setStorageError] = useState('')
+
+  useEffect(() => {
+    let active = true
+
+    const refreshStorage = async () => {
+      try {
+        const estimate = await getBrowserStorageEstimate()
+        if (active) {
+          setStorageEstimate(estimate)
+          setStorageError('')
+          setStorageChecked(true)
+        }
+      } catch (error) {
+        console.error('Unable to read browser storage usage:', error)
+        if (active) {
+          setStorageEstimate(null)
+          setStorageError('Unable to read browser storage usage.')
+          setStorageChecked(true)
+        }
+      }
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refreshStorage()
+    }
+
+    refreshStorage()
+    window.addEventListener('focus', refreshStorage)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    const refreshInterval = window.setInterval(refreshStorage, 30_000)
+
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshStorage)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      window.clearInterval(refreshInterval)
+    }
+  }, [location.pathname])
 
   // Determine active based on current route
   const activeId = navItems.find(item =>
     item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path)
   )?.id || 'home'
+  const storagePercent = storageEstimate
+    ? Math.min(100, (storageEstimate.usage / storageEstimate.quota) * 100)
+    : 0
 
   return (
     <aside className="sidebar">
@@ -95,16 +139,38 @@ const SideBar = () => {
         ))}
       </nav>
 
-      {/* Cloud Storage */}
+      {/* Browser Storage */}
       <div className="sidebar-footer">
         <div className="sidebar-storage">
           <div className="sidebar-storage-header">
-            <span className="sidebar-storage-label">Cloud Storage</span>
-            <span className="sidebar-storage-value">4.2 / 15 GB</span>
+            <span className="sidebar-storage-label">Browser Storage</span>
+            <span className="sidebar-storage-value" aria-live="polite">
+              {storageEstimate
+                ? `${formatStorageBytes(storageEstimate.usage)} / ${formatStorageBytes(storageEstimate.quota)}`
+                : storageChecked
+                  ? 'Unavailable'
+                  : 'Checking…'}
+            </span>
           </div>
-          <div className="sidebar-storage-bar">
-            <div className="sidebar-storage-fill" style={{ width: '28%' }} />
+          <div
+            className="sidebar-storage-bar"
+            role="progressbar"
+            aria-label="Browser storage used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={storageEstimate
+              ? Math.round(storagePercent)
+              : undefined}
+            aria-valuetext={storageEstimate
+              ? `${formatStorageBytes(storageEstimate.usage)} of ${formatStorageBytes(storageEstimate.quota)} used`
+              : storageError || 'Browser storage estimate unavailable'}
+          >
+            <div
+              className="sidebar-storage-fill"
+              style={{ width: `${storagePercent}%` }}
+            />
           </div>
+          {storageError && <p className="sidebar-storage-error" role="alert">{storageError}</p>}
         </div>
         <nav aria-label="Legal information" className="mt-4 flex items-center gap-4 border-t border-slate-200 pt-3 text-xs">
           <Link to="/privacy" className="text-slate-500 transition hover:text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">

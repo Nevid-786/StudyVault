@@ -12,6 +12,7 @@ import {
   readDashboardPreferences,
   writeDashboardPreferences,
 } from '../config/dashboardPreferences'
+import { formatStorageBytes as formatBytes, getBrowserStorageEstimate } from '../utils/browserStorage'
 import {
   clearUserGeminiApiKey,
   getRagProvider,
@@ -21,14 +22,6 @@ import {
 } from '../features/revision/aiProvider'
 
 const filters = ['All', 'Upload', 'Download']
-
-const formatBytes = (value) => {
-  const bytes = Number(value) || 0
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
-}
 
 const getFileKind = (file) => {
   const extension = file.name?.split('.').pop()
@@ -189,10 +182,7 @@ const StorageSync = () => {
     setVaultSubjects(subjectRows)
     setVaultError('')
 
-    const estimate = typeof navigator.storage?.estimate === 'function'
-      ? await navigator.storage.estimate()
-      : null
-    setStorageEstimate(estimate ? { usage: estimate.usage || 0, quota: estimate.quota || 0 } : null)
+    setStorageEstimate(await getBrowserStorageEstimate())
   }, [])
 
   useEffect(() => {

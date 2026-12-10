@@ -90,7 +90,7 @@ Ask questions about your study material and receive contextual AI-generated answ
 ### 💾 Storage & Sync
 
 <p align="center">
-  <img src="assets/setting.png" alt="StudyVault Storage and Sync" width="95%">
+  <img src="assets/Setting.png" alt="StudyVault Storage and Sync" width="95%">
 </p>
 
 Manage local storage, cloud integration, synchronization settings, vault backup and restore, and AI provider configuration.
@@ -291,7 +291,7 @@ flowchart TD
 ## 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Nevid-786/StudyVault.git
+git clone https://github.com/Badal-06/StudyVault
 cd StudyVault
 ```
 
@@ -310,16 +310,12 @@ GOOGLE_REDIRECT_URI=http://localhost:8080
 GOOGLE_CLIENT_ID=your-google-client-id
 GOOGLE_CLIENT_SECRET=your-google-client-secret
 
-VITE_CLIENT_ID=your-google-client-id
-
 JWT_SECRET=replace-with-a-long-random-secret
 
 GEMINI_API_KEY=your-gemini-api-key
 
 RAG_PROVIDER_MODE=studyVault
 ```
-
-> `VITE_CLIENT_ID` should use the same Google OAuth Client ID as `GOOGLE_CLIENT_ID`.
 
 ## 3. Configure Google OAuth
 
@@ -417,7 +413,7 @@ Docker is the recommended way to run the complete application. You can also run 
 ## 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Nevid-786/StudyVault.git
+git clone https://github.com/Badal-06/StudyVault
 cd StudyVault
 ```
 
@@ -476,7 +472,6 @@ Create `frontend/.env` using `frontend/.env.example`.
 Example:
 
 ```env
-VITE_CLIENT_ID=your-google-client-id
 VITE_API_URL=http://localhost:3000/api
 VITE_RAG_PROVIDER_MODE=studyVault
 ```
@@ -514,7 +509,6 @@ http://localhost:5173
 
 | Variable | Description |
 |---|---|
-| `VITE_CLIENT_ID` | Google OAuth Client ID |
 | `VITE_API_URL` | Backend API base URL |
 | `VITE_RAG_PROVIDER_MODE` | Frontend AI provider mode |
 

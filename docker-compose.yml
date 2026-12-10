@@ -28,7 +28,6 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_CLIENT_ID: "${VITE_CLIENT_ID:?Set VITE_CLIENT_ID in .env}"
         VITE_RAG_PROVIDER_MODE: "${RAG_PROVIDER_MODE:-studyVault}"
     restart: unless-stopped
     depends_on:

@@ -44,15 +44,23 @@ const UnitPage = () => {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [deletingLid, setDeletingLid] = useState(null)
   const [deleteMessage, setDeleteMessage] = useState('')
   const [deleteError, setDeleteError] = useState('')
 
-  // Load files from IndexedDB
-  const loadFiles = async () => {
+  useEffect(() => {
+    const refreshOnFocus = () => setReloadKey((current) => current + 1)
+    window.addEventListener('focus', refreshOnFocus)
+    return () => window.removeEventListener('focus', refreshOnFocus)
+  }, [])
+
+  useEffect(() => {
     let isCurrent = true
+    setLoading(true)
     setError(null)
-     localDB
+
+    localDB
       .getallfileInAUnit(semester, subject, unit)
       .then((result) => {
         if (isCurrent) {
@@ -71,16 +79,9 @@ const UnitPage = () => {
           setLoading(false)
         }
       })
-  }
 
-  useEffect(() => {
-   
-
-
-
-    loadFiles()
-   
-  }, [semester, subject, unit])
+    return () => { isCurrent = false }
+  }, [semester, subject, unit, reloadKey])
 
   // Create preview URLs when files change.
   // Revoke them when the files change or this component unmounts.

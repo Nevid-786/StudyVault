@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { loadmanifest } from '../stores/fileSlice'
 import SideBar from '../components/SideBar'
 import TopBar from '../components/TopBar'
 import subjectService from '../services/subjectService'
@@ -28,7 +27,6 @@ const getFileType = (file) => {
 }
 
 const Home = () => {
-  const dispatch = useDispatch()
   const navigate = useNavigate()
   const user = useSelector((state) => state.auth.user)
   const [subjects, setSubjects] = useState([])
@@ -60,7 +58,6 @@ const Home = () => {
       setLoading(true)
       setError('')
       try {
-        dispatch(loadmanifest())
         const [subjectRows, fileRows] = await Promise.all([
           subjectService.getAllSubjects(),
           localDB.getallfile(),
@@ -99,7 +96,7 @@ const Home = () => {
       active = false
       window.removeEventListener('focus', refreshOnFocus)
     }
-  }, [dispatch, reloadKey])
+  }, [reloadKey])
 
   // A one-second timeout keeps the focus countdown paused cleanly when the user leaves Home.
   useEffect(() => {

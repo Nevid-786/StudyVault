@@ -1,30 +1,19 @@
-import { useState,useEffect } from 'react'
+import { useState } from 'react'
 import SubjectService from '../services/subjectService'
 
 
-const AddUnit = ({name,setIsOpen,isOpen}) => {
-
-  const [subjectname, setSubjectname] = useState('')
+const AddUnit = ({ name, setIsOpen, isOpen, onAdded }) => {
+  const subjectname = name || ''
   const [title, setTitle] = useState('')
   const [number, setNumber] = useState('')
   const [message, setMessage] = useState('')
-  useEffect(() => {
-    if(name){
-      setSubjectname(name)
-    }
-
-  
-  }, [])
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    console.log("Adding unit:", subjectname, title, number)
     try {
-      const res=await SubjectService.addUnit(subjectname, title, Number(number))
-      console.log("Unit added:", res)
-      setMessage('Unit added successfully.')
+      await SubjectService.addUnit(subjectname, title, Number(number))
+      await onAdded()
       setIsOpen(false)
-      setSubjectname('')
       setTitle('')
       setNumber('')
     } catch (error) {

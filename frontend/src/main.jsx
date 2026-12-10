@@ -5,6 +5,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 
 import { store } from './stores/store.js'
 import Home from './pages/Home.jsx'
+import Login from './pages/Login.jsx'
 import Library from './pages/Library.jsx'
 import Subjects from './pages/Subjects.jsx'
 import AuthenticateLayout from './components/AuthenticateLayout.jsx'
@@ -18,6 +19,8 @@ import DOCXPage from './pages/DOCXPage.jsx'
 import PPTXPage from './pages/PPTXPage.jsx'
 import ImagePage from './pages/ImagePage.jsx'
 import { PrivacyPolicy, TermsOfService } from './pages/LegalPages.jsx'
+import { GoogleOAuthAppProvider } from './components/GoogleLogin.jsx'
+import VaultInitializer from './components/VaultInitializer.jsx'
 
 const router = createBrowserRouter([
    { path: '/privacy', element: <PrivacyPolicy /> },
@@ -34,7 +37,7 @@ const router = createBrowserRouter([
       { path: 'revision',  element: <Revision /> },
       {path:"subjects/:name" ,element:<SingleSubject/>},
       {path:"unit" ,element:<Unitpage/>},
-      { path: 'login',     element: <div /> },
+      { path: 'login',     element: <Login /> },
       { path: 'pdf/:lid',     element: <PDFPage /> },
       { path: 'docx/:lid',    element: <DOCXPage /> },
       { path: 'pptx/:lid',    element: <PPTXPage /> },
@@ -45,6 +48,10 @@ const router = createBrowserRouter([
 
 createRoot(document.getElementById('root')).render(
   <Provider store={store}>
-    <RouterProvider router={router} />
+    <VaultInitializer>
+      <GoogleOAuthAppProvider>
+        <RouterProvider router={router} />
+      </GoogleOAuthAppProvider>
+    </VaultInitializer>
   </Provider>,
 )
